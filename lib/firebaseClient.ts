@@ -1,3 +1,13 @@
+/**
+ * Firebase Client Configuration
+ * 
+ * Environment Files:
+ * - `.env.development.local` - Development database (used with `npm run dev`)
+ * - `.env.local` - Production database (used with `npm run build` and `npm run start`)
+ * 
+ * Next.js automatically loads the correct environment file based on the mode.
+ * The `projectId` determines which Firebase project/database is connected.
+ */
 import { initializeApp, getApps, type FirebaseOptions, type FirebaseApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAnalytics, type Analytics } from 'firebase/analytics';
@@ -28,6 +38,15 @@ if (missingEntry) {
   throw new Error(
     `Missing Firebase configuration value for ${envVar}. Ensure NEXT_PUBLIC_FIREBASE_* env vars are set.`
   );
+}
+
+// Log environment info in development to verify correct database connection
+if (process.env.NODE_ENV === 'development' && typeof window === 'undefined') {
+  console.log('🔥 Firebase Environment:', {
+    projectId: firebaseConfig.projectId,
+    environment: process.env.NODE_ENV,
+    note: 'Verify this matches your expected database (dev vs prod)',
+  });
 }
 
 const app: FirebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);

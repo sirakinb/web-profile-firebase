@@ -1,0 +1,82 @@
+# Environment Configuration Rules
+
+## Environment Files
+- `.env.development.local` - Development environment (connects to development database)
+  - Used when running `npm run dev`
+  - Takes highest priority in development mode
+  - Should contain development Firebase credentials (NEXT_PUBLIC_FIREBASE_*)
+
+- `.env.local` - Production environment (connects to production database)
+  - Used when running `npm run build` and `npm run start`
+  - Takes highest priority in production mode
+  - Should contain production Firebase credentials (NEXT_PUBLIC_FIREBASE_*)
+
+## Environment Variable Loading Order (Next.js)
+Next.js loads environment variables in this order (later files override earlier ones):
+1. `.env.development.local` (development only)
+2. `.env.local` (all environments except test)
+3. `.env.development` (development only)
+4. `.env.production` (production only)
+5. `.env` (all environments)
+
+## Firebase Configuration
+- All Firebase config uses `NEXT_PUBLIC_FIREBASE_*` prefix
+- Configuration is loaded from `lib/firebaseClient.ts`
+- The `projectId` environment variable determines which Firebase project/database is connected
+
+## Important Notes
+- Never commit `.env.local` or `.env.*.local` files (already in .gitignore)
+- Always verify which database you're connecting to by checking the `NEXT_PUBLIC_FIREBASE_PROJECT_ID` value
+- When adding new Firebase environment variables, ensure they're added to both `.env.development.local` and `.env.local` with appropriate values
+
+## Git Workflow & Branching Strategy
+
+### Branch Structure
+- `main` - Production branch (deploys to production Firebase project)
+- `development` - Development branch (for testing features before production)
+- Feature branches - Created from `development` for new features
+
+### Feature Development Workflow
+1. **Create feature branch** from `development`:
+   ```bash
+   git checkout development
+   git pull origin development
+   git checkout -b feature/your-feature-name
+   ```
+
+2. **Develop and test locally**:
+   - Use `npm run dev` (uses `.env.development.local` → development database)
+   - Test your feature thoroughly
+
+3. **Push to development**:
+   ```bash
+   git add .
+   git commit -m "feat: description of your feature"
+   git push origin feature/your-feature-name
+   ```
+   - Create a Pull Request: `feature/your-feature-name` → `development`
+   - Review and merge the PR to `development`
+   - Test on development environment
+
+4. **Push to production**:
+   ```bash
+   git checkout development
+   git pull origin development
+   git checkout main
+   git pull origin main
+   git merge development
+   git push origin main
+   ```
+   - Or create a Pull Request: `development` → `main`
+   - Merging to `main` automatically deploys to production (via GitHub Actions)
+
+### Deployment
+- **Development**: Merge feature branches to `development` branch
+- **Production**: Merge `development` to `main` branch (auto-deploys via GitHub Actions)
+- Pull Requests automatically create Firebase preview deployments for testing
+
+### Important Git Rules
+- Never commit `.env.local` or `.env.*.local` files
+- Always test locally with `npm run dev` before pushing
+- Verify environment variables match expected database before deploying
+

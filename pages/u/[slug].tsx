@@ -61,7 +61,7 @@ type ContactItem = {
   label: string;
   value: string;
   href: string;
-  icon: JSX.Element;
+  icon: React.ReactElement;
   external?: boolean;
 };
 
@@ -142,15 +142,6 @@ const ProfilePage: NextPage = () => {
       return [] as ContactItem[];
     }
 
-    console.info('profile visibility', {
-      isEmailPublic: profile.isEmailPublic,
-      isPhonePublic: profile.isPhonePublic,
-      isWebsitePublic: profile.isWebsitePublic,
-      email: profile.email,
-      phone: profile.phone,
-      website: profile.website,
-    });
-
     const items: ContactItem[] = [];
 
     const showEmail = isPublic(profile.isEmailPublic) && !!profile.email;
@@ -227,11 +218,24 @@ const ProfilePage: NextPage = () => {
     }
 
     if (socials.linkedin) {
+      const linkedinUrl = ensureProtocol(socialLinks.linkedin ?? (socials.linkedin.startsWith('@') ? `https://www.linkedin.com/in/${socials.linkedin.slice(1)}` : socials.linkedin));
+      // Extract username from LinkedIn URL or handle
+      let displayValue = socials.linkedin;
+      try {
+        if (linkedinUrl.includes('linkedin.com/in/')) {
+          const username = linkedinUrl.split('/in/')[1]?.split('/')[0] || socials.linkedin;
+          displayValue = username.startsWith('@') ? username : `@${username}`;
+        }
+      } catch (e) {
+        // Fallback to original value if parsing fails
+        displayValue = socials.linkedin;
+      }
+      
       items.push({
         key: 'linkedin',
         label: 'LinkedIn',
-        value: socials.linkedin,
-        href: ensureProtocol(socialLinks.linkedin ?? (socials.linkedin.startsWith('@') ? `https://www.linkedin.com/in/${socials.linkedin.slice(1)}` : socials.linkedin)),
+        value: displayValue,
+        href: linkedinUrl,
         icon: <Linkedin className="h-5 w-5" aria-hidden />, 
         external: true,
       });
@@ -249,22 +253,44 @@ const ProfilePage: NextPage = () => {
     }
 
     if (socials.other) {
+      const otherUrl = ensureProtocol(socialLinks.other ?? socials.other);
+      // Extract domain from URL for cleaner display
+      let displayValue = socials.other;
+      try {
+        const url = new URL(otherUrl);
+        displayValue = url.hostname.replace('www.', '');
+      } catch (e) {
+        // Fallback to original value if parsing fails
+        displayValue = socials.other;
+      }
+      
       items.push({
         key: 'other',
         label: 'Other',
-        value: socials.other,
-        href: ensureProtocol(socialLinks.other ?? socials.other),
+        value: displayValue,
+        href: otherUrl,
         icon: <LinkIcon className="h-5 w-5" aria-hidden />, 
         external: true,
       });
     }
 
     if (socials.custom) {
+      const customUrl = ensureProtocol(socialLinks.custom ?? socials.custom);
+      // Extract domain from URL for cleaner display
+      let displayValue = socials.custom;
+      try {
+        const url = new URL(customUrl);
+        displayValue = url.hostname.replace('www.', '');
+      } catch (e) {
+        // Fallback to original value if parsing fails
+        displayValue = socials.custom;
+      }
+      
       items.push({
         key: 'custom',
         label: 'Custom',
-        value: socials.custom,
-        href: ensureProtocol(socialLinks.custom ?? socials.custom),
+        value: displayValue,
+        href: customUrl,
         icon: <LinkIcon className="h-5 w-5" aria-hidden />, 
         external: true,
       });
@@ -274,7 +300,76 @@ const ProfilePage: NextPage = () => {
   }, [profile]);
 
   const titleText = profile?.fullName ? `${profile.fullName} | ${profile.company ?? 'DropCard'}` : 'DropCard Profile';
-  const ogUrl = typeof slug === 'string' ? `https://dropcard.app/u/${slug}` : 'https://dropcard.app';
+  const ogUrl = typeof slug === 'string' ? `https://dropcard4-c75aa.web.app/u/${slug}` : 'https://dropcard4-c75aa.web.app';
+
+  const generateVCard = () => {
+    if (!profile) return;
+
+    // Build notes section with social profiles
+    const notes = [];
+    const socials = profile.socials ?? {};
+    const socialLinks = profile.socialLinks ?? {};
+
+    if (socials.instagram) {
+      const link = socialLinks.instagram ?? (socials.instagram.startsWith('@') ? `https://instagram.com/${socials.instagram.slice(1)}` : socials.instagram);
+      notes.push(`Instagram: ${ensureProtocol(link)}`);
+    }
+    if (socials.tiktok) {
+      const link = socialLinks.tiktok ?? (socials.tiktok.startsWith('@') ? `https://www.tiktok.com/@${socials.tiktok.slice(1)}` : socials.tiktok);
+      notes.push(`TikTok: ${ensureProtocol(link)}`);
+    }
+    if (socials.youtube) {
+      const link = socialLinks.youtube ?? socials.youtube;
+      notes.push(`YouTube: ${ensureProtocol(link)}`);
+    }
+    if (socials.linkedin) {
+      const link = socialLinks.linkedin ?? (socials.linkedin.startsWith('@') ? `https://www.linkedin.com/in/${socials.linkedin.slice(1)}` : socials.linkedin);
+      notes.push(`LinkedIn: ${ensureProtocol(link)}`);
+    }
+    if (socials.twitter) {
+      const link = socialLinks.twitter ?? (socials.twitter.startsWith('@') ? `https://twitter.com/${socials.twitter.slice(1)}` : socials.twitter);
+      notes.push(`Twitter: ${ensureProtocol(link)}`);
+    }
+    if (socials.other) {
+      const link = socialLinks.other ?? socials.other;
+      notes.push(`Other: ${ensureProtocol(link)}`);
+    }
+    if (socials.custom) {
+      const link = socialLinks.custom ?? socials.custom;
+      notes.push(`Custom: ${ensureProtocol(link)}`);
+    }
+
+    // Parse the full name into parts for the N field
+    const fullName = profile.fullName || 'DropCard User';
+    const nameParts = fullName.split(' ');
+    const lastName = nameParts.length > 1 ? nameParts[nameParts.length - 1] : '';
+    const firstName = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : fullName;
+
+    const vCard = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      `N:${lastName};${firstName};;;`,
+      `FN:${fullName}`,
+      profile.title ? `TITLE:${profile.title}` : '',
+      profile.company ? `ORG:${profile.company}` : '',
+      profile.email && isPublic(profile.isEmailPublic) ? `EMAIL;TYPE=INTERNET:${profile.email}` : '',
+      profile.phone && isPublic(profile.isPhonePublic) ? `TEL;TYPE=CELL:${profile.phone}` : '',
+      profile.website && isPublic(profile.isWebsitePublic) ? `URL;TYPE=HOME:${ensureProtocol(profile.website)}` : '',
+      profile.avatarURL ? `PHOTO;VALUE=uri:${profile.avatarURL}` : '',
+      notes.length > 0 ? `NOTE:${notes.join('\\n')}` : '',
+      'END:VCARD'
+    ].filter(line => line).join('\n');
+
+    const blob = new Blob([vCard], { type: 'text/vcard;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${profile.fullName || 'contact'}.vcf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const renderAvatar = () => {
     if (profile?.avatarURL) {
@@ -315,9 +410,15 @@ const ProfilePage: NextPage = () => {
         {profile?.title && <meta name="description" content={profile.title} />}
         <meta property="og:title" content={titleText} />
         {profile?.title && <meta property="og:description" content={profile.title} />}
-        {profile?.avatarURL && <meta property="og:image" content={profile.avatarURL} />}
+        <meta property="og:image" content={profile?.avatarURL || 'https://dropcard4-c75aa.web.app/drop_card_logo.png'} />
         <meta property="og:url" content={ogUrl} />
         <meta property="og:type" content="profile" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={titleText} />
+        {profile?.title && <meta name="twitter:description" content={profile.title} />}
+        <meta name="twitter:image" content={profile?.avatarURL || 'https://dropcard4-c75aa.web.app/drop_card_logo.png'} />
       </Head>
 
       <div className="min-h-screen bg-gradient-to-b from-[#001f3f] to-[#0074D9] flex items-center justify-center px-4 py-10">
@@ -374,6 +475,20 @@ const ProfilePage: NextPage = () => {
 
           {!loading && !error && contactItems.length === 0 && (
             <p className="text-center text-white/70">No contact details available.</p>
+          )}
+
+          {!loading && !error && profile && (
+            <button
+              onClick={generateVCard}
+              className="mt-8 w-full rounded-2xl bg-white/20 hover:bg-white/30 transition-colors px-6 py-4 text-white font-medium text-base flex items-center justify-center gap-3"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Save Contact
+            </button>
           )}
 
           <div className="mt-10 text-center text-sm text-white/60">
